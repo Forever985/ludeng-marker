@@ -1,0 +1,26 @@
+# 构建产物
+bin/
+obj/
+dist/
+*.pdb
+*.user
+
+# 本地打的分发包（含 63MB exe，会撑爆仓库；发布走 GitHub Releases）
+share/
+
+# 运行时数据（绿色版的 data 目录，纯本地状态）
+data/
+*.log
+ludeng-error.log
+
+# 系统垃圾
+.DS_Store
+Thumbs.db
+desktop.ini
+.vs/
+.idea/
+.vscode/
+*.swp
+
+# 临时
+*.tmp

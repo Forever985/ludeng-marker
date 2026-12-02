@@ -1,0 +1,52 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>路灯打点器</AssemblyName>
+    <RootNamespace>LudengMarker</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <Version>2.0.0</Version>
+    <FileVersion>2.0.0.0</FileVersion>
+    <Product>路灯打点器</Product>
+    <Description>直播切片打点工具 · 自动对齐录播时间轴</Description>
+    <Company>ludeng</Company>
+    <Copyright>MIT License</Copyright>
+    <SatelliteResourceLanguages>zh-Hans</SatelliteResourceLanguages>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <DebugType>none</DebugType>
+    <InvariantGlobalization>false</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="ui\ludeng.html" LogicalName="ludeng.html" />
+  </ItemGroup>
+
+  <!--
+    WebView2 包会带出三个 *.xml 文档文件，它们只给 IDE 做 IntelliSense 用，运行时完全不需要。
+    绿色版要求"一个 exe 就是全部"，所以从发布产物里剔除，免得用户看到一堆多余文件。
+  -->
+  <ItemGroup>
+    <None Remove="**\Microsoft.Web.WebView2.*.xml" />
+    <Content Remove="**\Microsoft.Web.WebView2.*.xml" />
+  </ItemGroup>
+
+  <Target Name="TrimWebView2Docs" AfterTargets="ComputeFilesToPublish">
+    <ItemGroup>
+      <_Wv2Docs Include="@(ResolvedFileToPublish)"
+                Condition="$([System.String]::Copy('%(Filename)%(Extension)').StartsWith('Microsoft.Web.WebView2.')) and '%(Extension)' == '.xml'" />
+      <ResolvedFileToPublish Remove="@(_Wv2Docs)" />
+    </ItemGroup>
+  </Target>
+
+</Project>

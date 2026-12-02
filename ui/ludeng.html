@@ -1,0 +1,1359 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>路灯打点器</title>
+<style>
+  :root{
+    --bg:#f7f7f5; --card:#ffffff; --line:#e4e2dc; --line2:#d3d1c7;
+    --tx:#22221f; --tx2:#6d6c66; --tx3:#9a998f;
+    --accent:#185fa5; --accent-bg:#e6f1fb;
+    --ok:#0f6e56; --ok-bg:#e1f5ee;
+    --warn:#854f0b; --warn-bg:#faeeda;
+    --red:#a32d2d; --red-bg:#fcebeb;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{
+    margin:0;background:var(--bg);color:var(--tx);
+    font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    padding:16px;
+  }
+  .wrap{max-width:780px;margin:0 auto}
+  h1{font-size:16px;font-weight:500;margin:0 0 2px}
+  .sub{color:var(--tx2);font-size:12px;margin-bottom:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+  .field{flex:1 1 160px;min-width:0}
+  label{display:block;font-size:12px;color:var(--tx2);margin-bottom:4px}
+  input[type=text],input[type=datetime-local],input[type=number],input[type=time],textarea{
+    width:100%;padding:8px 10px;border:1px solid var(--line2);border-radius:8px;
+    background:#fff;color:var(--tx);font:inherit;font-size:14px;outline:none;
+  }
+  input:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-bg)}
+  button{
+    font:inherit;font-size:14px;padding:9px 14px;border-radius:9px;cursor:pointer;
+    border:1px solid var(--line2);background:#fff;color:var(--tx);transition:background .12s;
+  }
+  button:hover{background:#f2f1ec}
+  button:disabled{opacity:.55;cursor:default}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:500}
+  button.primary:hover{background:#134b83}
+  button.ghost{background:transparent;border-color:transparent;color:var(--tx2);padding:6px 8px}
+  button.ghost:hover{background:#f2f1ec;color:var(--tx)}
+  button.danger{color:var(--red);border-color:#f0c5c5}
+  button.danger:hover{background:var(--red-bg)}
+  .marker{
+    display:block;width:100%;padding:22px 16px;border-radius:14px;
+    background:var(--accent);border:none;color:#fff;font-size:18px;font-weight:500;
+    letter-spacing:.5px;cursor:pointer;user-select:none;
+  }
+  .marker:active{transform:scale(.995);background:#134b83}
+  .marker small{display:block;font-size:11px;font-weight:400;opacity:.8;margin-top:4px;letter-spacing:0}
+  /* 打点瞬间的反馈：按下去要看得见 */
+  .marker.hit{background:var(--ok);animation:hit .28s ease-out}
+  @keyframes hit{0%{transform:scale(.97)}100%{transform:scale(1)}}
+  .clock{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;font-variant-numeric:tabular-nums;margin-top:12px}
+  .clock div{font-size:11px;color:var(--tx2);min-width:0}
+  .clock b{display:block;font-size:18px;font-weight:500;color:var(--tx);letter-spacing:.3px;white-space:nowrap}
+  .clock b.dim{color:var(--tx3);font-weight:400}
+  table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+  th{font-size:11px;font-weight:500;color:var(--tx3);text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+  td{padding:5px 8px;border-bottom:1px solid #f0eeea;vertical-align:middle}
+  tr:last-child td{border-bottom:none}
+  tbody tr:hover{background:#fcfcfa}
+  td.t{white-space:nowrap;font-size:15px;font-weight:500;cursor:pointer}
+  td.t:hover{color:var(--accent)}
+  td.t:active{opacity:.6}
+  td.w{white-space:nowrap;font-size:12px;color:var(--tx3)}
+  td.note input{border:none;background:transparent;padding:4px 2px;font-size:13px}
+  td.note input:focus{background:#fff;border:1px solid var(--accent);border-radius:6px}
+  .empty{color:var(--tx3);font-size:13px;padding:18px 4px;text-align:center}
+  .tools{display:flex;gap:8px;flex-wrap:wrap}
+  .hint{font-size:11px;color:var(--tx3);line-height:1.7;margin-top:8px}
+  .bd{display:inline-block;font-size:11px;padding:1px 6px;border-radius:5px;background:var(--accent-bg);color:var(--accent);margin-left:6px;font-weight:400;vertical-align:1px}
+  .live{display:inline-block;font-size:11px;padding:1px 7px;border-radius:99px;font-weight:500;vertical-align:1px}
+  .live.on{background:#fdecec;color:#c0392b}
+  .live.on::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:#e74c3c;margin-right:5px;vertical-align:1px;animation:pulse 1.6s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.25}}
+  .live.off{background:#efeeea;color:var(--tx3)}
+  .live.rep{background:var(--warn-bg);color:var(--warn)}
+  .warnbox{background:var(--warn-bg);color:var(--warn);border-radius:8px;padding:8px 10px;font-size:12px;line-height:1.7;margin-top:10px}
+  .okbox{background:var(--ok-bg);color:var(--ok);border-radius:8px;padding:8px 10px;font-size:12px;line-height:1.7;margin-top:10px}
+  .out{width:100%;min-height:110px;font-family:ui-monospace,Consolas,monospace;font-size:12px;line-height:1.6;
+       background:#fbfbf9;border:1px solid var(--line);border-radius:8px;padding:10px;resize:vertical;white-space:pre;overflow:auto}
+  .sec{font-size:12px;font-weight:500;color:var(--tx2);margin:0 0 8px}
+  .tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+  .tab{font-size:12px;padding:5px 10px;border-radius:99px;border:1px solid var(--line2);background:#fff;cursor:pointer;color:var(--tx2)}
+  .tab.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .toast{
+    position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(8px);
+    background:#22221f;color:#fff;padding:9px 16px;border-radius:10px;font-size:13px;
+    opacity:0;transition:opacity .18s,transform .18s;pointer-events:none;z-index:99;max-width:80%;
+    text-align:center;
+  }
+  .toast.on{opacity:.94;transform:translateX(-50%) translateY(0)}
+  /* 拖入 XML 的整屏提示 */
+  #drop{
+    position:fixed;inset:0;z-index:200;display:none;
+    background:rgba(24,95,165,.10);border:2px dashed var(--accent);
+    align-items:center;justify-content:center;
+  }
+  #drop.on{display:flex}
+  #drop span{background:#fff;border:1px solid var(--accent);color:var(--accent);
+    padding:10px 18px;border-radius:10px;font-size:14px;font-weight:500;box-shadow:0 4px 18px rgba(0,0,0,.08)}
+  .dl{font-size:11px;color:var(--tx3);margin-left:auto;white-space:nowrap}
+  /* 常用直播间 */
+  .rmlist{display:flex;flex-direction:column;gap:1px;margin-top:8px}
+  .rm{display:flex;align-items:center;gap:10px;padding:7px 8px;border-radius:8px;cursor:pointer;transition:background .1s}
+  .rm:hover{background:#faf9f6}
+  .rm.on{background:var(--accent-bg)}
+  /* 注意：圆点的类名必须跟 .live 徽章错开。徽章是 .live{padding:1px 7px}，
+     如果圆点也叫 .live，padding 会漏进来把 8px 撑成 14px，整行之上的名字就歪了。 */
+  .rm .dot{flex:0 0 auto;width:8px;height:8px;padding:0;border-radius:50%;
+           background:#d3d1c7;box-sizing:content-box}
+  .rm .dot.on{background:#e74c3c;box-shadow:0 0 0 3px #fdecec;animation:pulse 1.6s infinite}
+  .rm .dot.rep{background:#d19b3e;box-shadow:0 0 0 3px var(--warn-bg)}
+  .rm .main{flex:1 1 auto;min-width:0}
+  .rm .nm{font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .rm .nm .pf{font-size:10px;font-weight:400;color:var(--tx3);margin-left:5px}
+  /* 状态行是这块的核心信息（谁在播、播了多久），不能为了"次要"就压到看不清。
+     用 --tx2 而不是 --tx3，白底对比度约 4.9:1，达到 AA。 */
+  .rm .ti{font-size:11px;color:var(--tx2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+  .rm .ti.err{color:var(--red)}
+  .rm .acts{display:flex;gap:1px;flex:0 0 auto;opacity:0;transition:opacity .12s}
+  .rm:hover .acts,.rm.on .acts{opacity:1}
+  .rm .acts button{padding:3px 7px;font-size:12px;line-height:1.3;border-color:transparent;background:transparent;color:var(--tx3)}
+  .rm .acts button:hover{background:#f0eeea;color:var(--tx)}
+  details summary{list-style:none;outline:none}
+  details summary::-webkit-details-marker{display:none}
+  details summary::before{content:"▸ ";font-size:10px}
+  details[open] summary::before{content:"▾ "}
+  @media(max-width:620px){
+    body{padding:10px}
+    .card{padding:12px;border-radius:10px}
+    td.w{display:none}
+    .marker{font-size:17px;padding:20px 12px}
+    .clock{grid-template-columns:repeat(2,1fr);gap:10px}
+    .clock b{font-size:17px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>路灯打点器<span class="bd" id="modeBadge">本地 · 离线 · 无账号</span></h1>
+  <div class="sub">边看直播边按一下，事后按时间点批量切片。数据只存本机。
+    <label id="topWrap" style="display:none;float:right;font-size:12px;color:var(--tx2);cursor:pointer">
+      <input type="checkbox" id="topmost" style="width:auto;margin-right:4px;vertical-align:-2px">窗口置顶
+    </label>
+  </div>
+
+  <!-- ① 场次 -->
+  <div class="card">
+    <!-- 常用直播间：直播前先看谁在播，点一下直接切过去，不用每次找链接 -->
+    <details id="favBox">
+      <summary style="cursor:pointer;font-size:12px;font-weight:500;color:var(--tx2);user-select:none">
+        常用直播间
+        <span class="hint" style="display:inline" id="favCount"></span>
+        <span class="hint" style="display:inline;float:right" id="favSynced"></span>
+      </summary>
+      <div style="display:flex;gap:8px;margin-top:9px;flex-wrap:wrap">
+        <button id="btnFavSync" class="ghost" style="border-color:var(--line2);padding:5px 10px;font-size:12px">刷新状态</button>
+        <button id="btnFavAdd" class="ghost" style="border-color:var(--line2);padding:5px 10px;font-size:12px">把当前房间加进来</button>
+        <span class="hint" style="margin-left:auto;align-self:center">点一行 = 切到该直播间</span>
+      </div>
+      <div class="rmlist" id="rmList"></div>
+      <div class="empty" id="favEmpty" style="padding:12px 4px">还没有收藏。填好房间号后点「把当前房间加进来」。</div>
+    </details>
+    <div style="border-top:1px solid var(--line);margin:12px -14px 12px"></div>
+    <div class="row">
+      <div class="field" style="flex:0 1 190px">
+        <label>直播间链接 / 房间号 <span id="platBadge" class="bd" style="display:none"></span></label>
+        <input type="text" id="room" placeholder="粘贴 B站 / 斗鱼 / 虎牙 链接" autocomplete="off" spellcheck="false">
+      </div>
+      <button id="btnFetch" title="自动读取开播时间、主播名、直播状态">拉取开播时间</button>
+      <div class="field" style="flex:2 1 220px">
+        <label>场次名（导出的文件名）</label>
+        <input type="text" id="scene" placeholder="例：21484828 夜航Nocturne 10月新番杂谈">
+      </div>
+    </div>
+    <div class="hint" id="platHint" style="margin-top:6px"></div>
+    <div class="row" style="margin-top:10px">
+      <div class="field" style="flex:0 1 230px">
+        <label>开播时间 <span id="liveBadge"></span></label>
+        <input type="datetime-local" id="start" step="1">
+      </div>
+      <div class="field" style="flex:0 1 130px">
+        <label>录制延迟 D（秒）</label>
+        <input type="number" id="delay" step="0.001" value="0">
+      </div>
+      <button id="btnNow" title="把开播时间设为当前时间">开播=现在</button>
+      <button id="btnXml" title="拖入录播姬的弹幕 XML，自动算出 D">校准 D…</button>
+      <input type="file" id="fileXml" accept=".xml" multiple style="display:none">
+    </div>
+    <div class="warnbox" id="delayHint"></div>
+  </div>
+
+  <!-- ② 打点 -->
+  <div class="card">
+    <button class="marker" id="btnMark">打 点
+      <small id="hotkeyTip">应用内：空格 / Enter　·　全局热键：启动后自动选择未被占用的组合键</small>
+    </button>
+    <div class="clock">
+      <div>直播已进行<b id="cRel" class="dim">--:--:--</b></div>
+      <div>录播已写到<b id="cVod" class="dim">--:--:--</b></div>
+      <div>当前时间<b id="cWall" class="dim">--:--:--</b></div>
+      <div>已打点<b id="cCount">0</b></div>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <div class="field">
+        <label>备注（打完点还能改）</label>
+        <input type="text" id="note" placeholder="例：唱歌 / 破防 / 讲段子，可留空">
+      </div>
+    </div>
+  </div>
+
+  <!-- ③ 列表 -->
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+      <p class="sec" style="margin:0">路灯列表 <span class="hint" style="display:inline">　点时间即可复制</span></p>
+      <div style="display:flex;gap:4px">
+        <button class="ghost" id="btnCopyAll" title="复制全部时间点">复制全部</button>
+        <button class="ghost" id="btnSort">重排</button>
+        <button class="ghost" id="btnClear" style="color:var(--red)">清空</button>
+      </div>
+    </div>
+    <table>
+      <thead><tr><th style="width:44px">#</th><th style="width:100px">录播时间</th><th style="width:92px">当时时刻</th><th>备注</th><th style="width:40px"></th></tr></thead>
+      <tbody id="tbody"></tbody>
+    </table>
+    <div class="empty" id="empty">还没有打点。</div>
+  </div>
+
+  <!-- ④ 导出 -->
+  <div class="card">
+    <p class="sec">导出</p>
+    <div class="tabs" id="tabs">
+      <button class="tab on" data-f="bili">B站评论区</button>
+      <button class="tab" data-f="plain">纯时间点</button>
+      <button class="tab" data-f="csv">CSV</button>
+      <button class="tab" data-f="json">JSON</button>
+      <button class="tab" data-f="ffmpeg">ffmpeg 批量</button>
+      <button class="tab" data-f="srt">SRT 章节</button>
+    </div>
+    <textarea class="out" id="out" readonly spellcheck="false"></textarea>
+    <div class="row" style="margin-top:10px">
+      <div class="field" style="flex:0 1 120px" id="padBox">
+        <label>前后各留（秒）</label>
+        <input type="number" id="pad" value="5" min="0" step="1">
+      </div>
+      <button class="primary" id="btnCopy">复制</button>
+      <button id="btnDownload">下载文件</button>
+      <button id="btnImport">导入 JSON</button>
+      <input type="file" id="file" accept=".json" style="display:none">
+    </div>
+    <div class="hint" id="fmtHint"></div>
+  </div>
+
+</div>
+
+<div class="toast" id="toast"></div>
+<div id="drop"><span>松手导入录播姬 XML，自动算出录制延迟 D</span></div>
+
+<script>
+(function(){
+  "use strict";
+
+  var KEY = "ludeng.v2";
+  // delay = 录制延迟 D（秒）。录播文件第 0 秒 = 开播时刻 + D。
+  // 所以：录播时间 = (打点时刻 − 开播时刻) − D
+  var state = { scene:"", room:"", platform:"", start:null, delay:0, records:[],
+                liveStatus:null, title:"", anchor:"", roomReal:"", favs:[] };
+  var fmt = "bili";
+  var isDesktop = !!(window.__LUDENG__ && window.__LUDENG__.postMessage);
+
+  // 平台元信息，与宿主 Platforms.cs 的 All[] 保持一致
+  var PLATFORMS = {
+    bilibili: { name:"B站", hosts:["live.bilibili.com","b23.tv"] },
+    douyu:    { name:"斗鱼", hosts:["douyu.com"] },
+    huya:     { name:"虎牙", hosts:["huya.com"] }
+  };
+
+  function $(id){ return document.getElementById(id); }
+  function pad2(n){ return String(n).padStart(2,"0"); }
+  function toast(msg){
+    var t = $("toast"); if(!t) return;
+    t.textContent = msg; t.classList.add("on");
+    clearTimeout(toast._t); toast._t = setTimeout(function(){ t.classList.remove("on"); }, 1600);
+  }
+  function hms(sec){
+    if(sec === null || sec === undefined || !isFinite(sec)) return "--:--:--";
+    var neg = sec < 0; var a = Math.round(Math.abs(sec));
+    var h = Math.floor(a/3600), m = Math.floor((a%3600)/60), s = a%60;
+    return (neg?"-":"") + pad2(h) + ":" + pad2(m) + ":" + pad2(s);
+  }
+  function num(v){ var n = Number(v); return isFinite(n) ? n : 0; }
+  function wallClock(ms){
+    if(!ms) return "--:--:--";
+    var d = new Date(ms);
+    return pad2(d.getHours()) + ":" + pad2(d.getMinutes()) + ":" + pad2(d.getSeconds());
+  }
+  function wallFull(ms){
+    if(!ms) return "";
+    var d = new Date(ms);
+    return d.getFullYear() + "-" + pad2(d.getMonth()+1) + "-" + pad2(d.getDate()) + " "
+         + pad2(d.getHours()) + ":" + pad2(d.getMinutes()) + ":" + pad2(d.getSeconds());
+  }
+  function recSec(r){
+    if(!state.start) return null;
+    return (r.wall - state.start)/1000 - num(state.delay);
+  }
+  function sorted(){
+    return state.records.slice().sort(function(a,b){ return a.wall - b.wall; });
+  }
+
+  /* ---------- 存取 ---------- */
+  function save(){
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e){}
+  }
+  // 旧版（v1）用过 offset：offset = -delay，且没有 room 字段
+  function migrateV1(){
+    try {
+      var raw = localStorage.getItem("ludeng.v1");
+      if(!raw) return null;
+      var o = JSON.parse(raw);
+      return {
+        scene: o.scene || "", room:"",
+        start: o.start || null,
+        delay: -num(o.offset),
+        records: Array.isArray(o.records) ? o.records : [],
+        liveStatus: null, title:"", anchor:""
+      };
+    } catch(e){ return null; }
+  }
+  function load(){
+    var raw = null;
+    try { raw = localStorage.getItem(KEY); } catch(e){}
+    if(raw){
+      try {
+        var o = JSON.parse(raw);
+        state.scene = o.scene || "";
+        state.room = o.room || "";
+        state.platform = o.platform || "";
+        state.liveStatus = (o.liveStatus === undefined ? null : o.liveStatus);
+        state.start = o.start || null;
+        state.delay = num(o.delay);
+        state.records = Array.isArray(o.records) ? o.records : [];
+        state.title = o.title || "";
+        state.anchor = o.anchor || "";
+        // 常用直播间：旧版本没有这个字段，缺省成空数组即可
+        state.favs = Array.isArray(o.favs) ? o.favs.filter(function(f){
+          return f && f.id && f.room;
+        }).map(function(f){
+          return { id:f.id, room:String(f.room), platform:f.platform || "",
+                   name:f.name || "", anchor:f.anchor || "", title:f.title || "",
+                   liveStatus:(f.liveStatus === undefined ? null : f.liveStatus),
+                   liveStart:f.liveStart || null, checkedAt:f.checkedAt || 0 };
+        }) : [];
+        return;
+      } catch(e){}
+    }
+    var v1 = migrateV1();
+    if(v1){
+      state = v1;
+      state.records = state.records.map(function(r){
+        return { id: r.id || newId(), wall: r.wall, note: r.note || "" };
+      });
+      save();
+    }
+  }
+
+  function newId(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+
+  function toLocalInput(ms){
+    if(!ms) return "";
+    var d = new Date(ms);
+    return d.getFullYear() + "-" + pad2(d.getMonth()+1) + "-" + pad2(d.getDate())
+      + "T" + pad2(d.getHours()) + ":" + pad2(d.getMinutes()) + ":" + pad2(d.getSeconds());
+  }
+  function fromLocalInput(v){
+    if(!v) return null;
+    var t = new Date(v).getTime();
+    return isNaN(t) ? null : t;
+  }
+
+  /* ---------- 时钟 ---------- */
+  function tick(){
+    var now = Date.now();
+    if(state.start){
+      var rel = (now - state.start)/1000;
+      $("cRel").textContent = hms(rel);
+      $("cRel").className = "";
+      var vod = rel - num(state.delay);
+      $("cVod").textContent = hms(Math.max(0, vod));
+      $("cVod").className = vod < 0 ? "dim" : "";
+    } else {
+      $("cRel").textContent = "--:--:--"; $("cRel").className = "dim";
+      $("cVod").textContent = "--:--:--"; $("cVod").className = "dim";
+    }
+    $("cWall").textContent = wallClock(now);
+    $("cWall").className = "";
+    $("cCount").textContent = String(state.records.length);
+  }
+
+  /* ---------- 渲染 ---------- */
+  function render(){
+    var tb = $("tbody");
+    tb.innerHTML = "";
+    var list = sorted();
+    $("empty").style.display = list.length ? "none" : "block";
+    list.forEach(function(r, i){
+      var tr = document.createElement("tr");
+      var rs = recSec(r);
+      var tdt = document.createElement("td");
+      tdt.className = "t";
+      tdt.textContent = hms(rs);
+      tdt.title = "点击复制";
+      tdt.addEventListener("click", function(){ copyText(hms(rs), "已复制 " + hms(rs)); });
+
+      tr.innerHTML =
+        '<td style="color:var(--tx3);font-size:12px">' + (i+1) + '</td>' +
+        '<td class="t"></td>' +
+        '<td class="w">' + wallClock(r.wall) + '</td>' +
+        '<td class="note"><input type="text" value="" placeholder="写点什么"></td>' +
+        '<td><button class="ghost" title="删除" style="padding:2px 6px;color:var(--tx3)">&times;</button></td>';
+      tr.replaceChild(tdt, tr.children[1]);
+
+      var inp = tr.querySelector("input");
+      inp.value = r.note || "";
+      inp.addEventListener("input", function(){ r.note = inp.value; save(); render2(); });
+      tr.querySelector("button").addEventListener("click", function(){
+        state.records = state.records.filter(function(x){ return x.id !== r.id; });
+        save(); render();
+      });
+      tb.appendChild(tr);
+    });
+    $("cCount").textContent = String(state.records.length);
+    render2();
+    hint();
+    tick();
+  }
+
+  function hint(){
+    var d = num(state.delay);
+    var box = $("delayHint");
+    var base = '录播时间 = (打点时刻 &minus; 开播时刻) &minus; D，现在 D = <b>' + d.toFixed(3).replace(/\.?0+$/,"") + '</b> 秒。';
+    if(!state.start){
+      box.className = "warnbox";
+      box.innerHTML = base + '<br>还没设开播时间：粘个直播间链接点「拉取开播时间」，或直接点「开播=现在」。';
+      return;
+    }
+    var startAgeH = (Date.now() - state.start) / 3600000;
+    if(startAgeH > 24 && state.liveStatus === 1){
+      box.className = "warnbox";
+      box.innerHTML = base +
+        '<br><b>开播时间距今已 ' + Math.floor(startAgeH/24) + ' 天，但平台仍报「直播中」</b> —— 这个开播时间很可能是平台残留的旧值。' +
+        '直接用它打点会让整张表的时间轴偏掉，请先核对。';
+      return;
+    }
+    if(d === 0){
+      box.className = "warnbox";
+      box.innerHTML = base +
+        '<br>D 还是 0，说明假定「开播即开始录」。录播姬 / OBS 通常要等几十秒到几分钟才起录，' +
+        '这时不校准会全表偏。<b>把录播姬那份同名 .xml 拖进这个窗口</b>，D 会自动算出来。';
+    } else {
+      box.className = "okbox";
+      box.innerHTML = base + '<br>已按录播文件时间轴换算，导出的时间点可直接用于切片。';
+    }
+  }
+
+  function render2(){ $("out").value = build(fmt); }
+
+  /* ---------- 导出 ---------- */
+  function build(f){
+    var list = sorted(), lines = [], pad = Math.max(0, num($("pad").value));
+    if(f === "bili"){
+      list.forEach(function(r){ lines.push(hms(recSec(r)) + (r.note ? " " + r.note : "")); });
+      return lines.join("\n");
+    }
+    if(f === "plain"){
+      list.forEach(function(r){ lines.push(hms(recSec(r))); });
+      return lines.join("\n");
+    }
+    if(f === "csv"){
+      lines.push("序号,录播时间,当时时刻,备注");
+      list.forEach(function(r,i){
+        lines.push([i+1, hms(recSec(r)), wallFull(r.wall), '"' + (r.note||"").replace(/"/g,'""') + '"'].join(","));
+      });
+      return lines.join("\n");
+    }
+    if(f === "json"){
+      return JSON.stringify({
+        app: "路灯打点器",
+        scene: state.scene, room: state.room, platform: state.platform,
+        start: state.start, delay: num(state.delay),
+        liveTitle: state.title, anchor: state.anchor, liveStatus: state.liveStatus,
+        records: list.map(function(r,i){
+          return { index:i+1, sec: Number(recSec(r).toFixed(3)), time: hms(recSec(r)),
+                   wall: wallFull(r.wall), wallMs: r.wall, note: r.note||"" };
+        })
+      }, null, 2);
+    }
+    if(f === "ffmpeg"){
+      list.forEach(function(r,i){
+        var s = Math.max(0, recSec(r) - pad);
+        var d = pad * 2;
+        var nm = (i+1) + "_" + hms(recSec(r)).replace(/:/g,"-") +
+                 (r.note ? "_" + r.note.replace(/[\\/:*?"<>|\s]/g,"") : "") + ".mp4";
+        lines.push('ffmpeg -ss ' + s.toFixed(2) + ' -i "input.mp4" -t ' + d.toFixed(2) +
+                   ' -c copy -avoid_negative_ts make_zero "' + nm + '"');
+      });
+      if(lines.length) lines.unshift(
+        ":: 每段 = 打点前 " + pad + " 秒 到打点后 " + pad + " 秒。先改 input.mp4 为你的录播名。\n" +
+        ":: -c copy 不重编码、瞬间完成，但只能切在关键帧上；要帧精确就把 -ss 挪到 -i 之后并去掉 -c copy。");
+      return lines.join("\n");
+    }
+    if(f === "srt"){
+      list.forEach(function(r,i){
+        var s = Math.max(0, recSec(r));
+        lines.push(String(i+1));
+        lines.push(hms(s) + ",000 --> " + hms(s + 8) + ",000");
+        lines.push((r.note || "mark"));
+        lines.push("");
+      });
+      return lines.join("\n");
+    }
+    return "";
+  }
+
+  var HINTS = {
+    bili: "直接粘到录播视频评论区，B站会把 HH:MM:SS 自动变成可点击时间戳。也可以贴给切片组。",
+    plain: "每行一个时间点。biliLive-tools 视频切片里按 I / O 手动输入时最好用，也能喂给任何支持时间列表的脚本。",
+    csv: "Excel / 飞书表格打开，方便挑素材、加标签、分配给人。",
+    json: "完整备份（含开播时间与 D），换设备用「导入 JSON」原样还原。",
+    ffmpeg: "需要把 input.mp4 改成你的录播文件名。想帧精确：把 -ss 放在 -i 之后、去掉 -c copy。",
+    srt: "导入剪映 / PotPlayer 当章节或字幕，快速跳到每个点看一眼再决定切不切。"
+  };
+
+  /* ---------- 复制 ---------- */
+  function copyText(txt, okMsg){
+    if(!txt) return;
+    if(isDesktop){
+      try {
+        window.__LUDENG__.postMessage(JSON.stringify({ kind:"copy", text: txt }));
+        toast(okMsg || "已复制");
+        return;
+      } catch(e){}
+    }
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(txt).then(
+        function(){ toast(okMsg || "已复制"); },
+        function(){ fallbackCopy(txt, okMsg); });
+    } else { fallbackCopy(txt, okMsg); }
+  }
+  function fallbackCopy(txt, okMsg){
+    var ta = $("out"), old = ta.value;
+    ta.removeAttribute("readonly"); ta.value = txt; ta.select();
+    try { document.execCommand("copy"); toast(okMsg || "已复制"); } catch(e){ toast("请手动 Ctrl+C"); }
+    ta.setAttribute("readonly","readonly"); ta.value = old;
+  }
+
+  /* ---------- 拉取房间信息 ---------- */
+  // 与宿主 Platforms.ParseInput 同构，用于即时给出平台提示。
+  // 注意：不能在整个串上抓第一段数字 —— live.bilibili.com/h5/6 会抓到 h5 里的 5。
+  // 房间号永远是路径最后一段，所以按路径分段、从后往前找纯数字段。
+  var NOISE = { h5:1, h5player:1, player:1, room:1, index:1, home:1, homepage:1,
+    directory:1, game:1, games:1, topic:1, category:1, list:1, search:1,
+    rank:1, ranklist:1, login:1, signup:1, config:1, api:1, mobile:1,
+    v:1, video:1, videos:1, activity:1, act:1, gift:1, follow:1 };
+
+  function extractRoomId(tail){
+    if(!tail) return "";
+    var q = tail.indexOf("?");
+    var pathPart = q >= 0 ? tail.slice(0, q) : tail;
+    if(q >= 0){
+      var mq = tail.slice(q + 1).match(/(?:^|&)(?:room_?id|rid)=(\d{1,12})(?:&|#|$)/i);
+      if(mq) return mq[1];
+    }
+    var segs = pathPart.split(/[\/#&;]+/).filter(function(x){ return x.length > 0; });
+    var i;
+    for(i = segs.length - 1; i >= 0; i--)
+      if(/^\d{1,12}$/.test(segs[i])) return segs[i];
+    for(i = segs.length - 1; i >= 0; i--)
+      if(/^[A-Za-z][A-Za-z0-9_]{0,19}$/.test(segs[i]) && !NOISE[segs[i].toLowerCase()])
+        return segs[i];
+    return "";
+  }
+
+  function detectPlatform(v){
+    v = String(v || "").trim();
+    if(!v) return { plat:null, id:"" };
+    for(var k in PLATFORMS){
+      var hs = PLATFORMS[k].hosts;
+      for(var i=0;i<hs.length;i++){
+        var idx = v.toLowerCase().indexOf(hs[i]);
+        if(idx < 0) continue;
+        var tail = v.slice(idx + hs[i].length);
+        // b23.tv 短链：尾巴是短码，真号要点「拉取」时由宿主跟跳转
+        if(/b23\.tv$/i.test(hs[i])){
+          var code = tail.split(/[\/?#&]+/).filter(function(x){ return x.length > 0; })[0] || "";
+          if(code) return { plat:k, id:code, short:true };
+          continue;
+        }
+        var got = extractRoomId(tail);
+        if(got) return { plat:k, id:got };
+      }
+    }
+    var m2 = v.match(/^([A-Za-z0-9_]{1,20})$/);
+    return { plat:null, id: m2 ? m2[1] : "" };
+  }
+
+  var lastPlatKey = "";
+  function updatePlatHint(){
+    var d = detectPlatform($("room").value);
+    var badge = $("platBadge"), hint = $("platHint");
+    if(!d.id){
+      badge.style.display = "none";
+      hint.textContent = "支持 B站 / 斗鱼 / 虎牙。直接粘直播间链接最省事；只填数字号会自动依次试三个平台。";
+      return;
+    }
+    if(d.plat && PLATFORMS[d.plat]){
+      badge.style.display = "";
+      badge.textContent = PLATFORMS[d.plat].name;
+    } else {
+      badge.style.display = "none";
+    }
+    if(d.id !== lastPlatKey){
+      lastPlatKey = d.id;
+    }
+    hint.textContent = d.plat
+      ? (d.short
+          ? PLATFORMS[d.plat].name + " · 短链 " + d.id + " · 点「拉取开播时间」联网跟跳转"
+          : PLATFORMS[d.plat].name + " · 房间号 " + d.id + " · 点「拉取开播时间」自动填")
+      : "房间号 " + d.id + " · 未指定平台，将依次尝试 B站 → 斗鱼 → 虎牙";
+  }
+
+  var fetchSeq = 0, fetching = false;
+
+  function fetchRoom(){
+    if(!isDesktop){ toast("自动拉取只在桌面版可用"); return; }
+    var raw = $("room").value.trim();
+    if(!raw){ toast("先填房间号或粘贴直播间链接"); return; }
+    var d = detectPlatform(raw);
+    if(!d.id){ toast("认不出房间号，请粘贴直播间链接"); return; }
+    if(fetching) return;
+    fetching = true;
+    var btn = $("btnFetch"); var old = btn.textContent;
+    btn.disabled = true; btn.textContent = "拉取中…";
+    fetchSeq++; var my = fetchSeq;
+    try {
+      window.__LUDENG__.postMessage(JSON.stringify({
+        kind:"fetch", reqId: my, room: raw, platform: d.plat
+      }));
+    } catch(e){ fetching = false; btn.disabled = false; btn.textContent = old; }
+    // 15 秒没回来就别一直转（斗鱼/虎牙偶发慢）
+    setTimeout(function(){
+      if(my === fetchSeq && fetching){
+        fetching = false; btn.disabled = false; btn.textContent = old;
+        toast("拉取超时，检查网络或手动填开播时间");
+      }
+    }, 15000);
+  }
+
+  var STATE_TEXT = { 0:"未知", 1:"直播中", 2:"轮播中", 3:"未开播" };
+
+  window.__LUDENG_FETCH__ = function(reqId, ok, payload){
+    var btn = $("btnFetch");
+    btn.disabled = false; btn.textContent = "拉取开播时间";
+    if(reqId !== fetchSeq) return;
+    fetching = false;
+    if(!ok){ toast("拉取失败：" + (payload || "网络错误")); return; }
+    var d;
+    try { d = JSON.parse(payload); } catch(e){ toast("返回数据解析失败"); return; }
+    if(d.error){ toast("拉取失败：" + d.error); return; }
+
+    if(d.platform) state.platform = d.platform;
+    if(d.roomId){ state.room = d.roomId; state.roomReal = d.roomId; }
+    if(d.liveStart){
+      state.start = d.liveStart;
+      $("start").value = toLocalInput(state.start);
+    }
+    state.liveStatus = d.liveStatus;
+    state.title = d.title || "";
+    state.anchor = d.anchor || "";
+    if(d.scene) state.scene = d.scene;
+    $("scene").value = state.scene;
+    $("room").value = state.room || $("room").value;
+    updatePlatHint();
+    save(); render(); renderBadge();
+
+    var nm = d.platformName || "";
+    var recall = d.liveStartExact === false ? "（上次开播）" : "";
+    if(d.startSuspect){
+      toast(nm + " · 开播时间可疑，请核对后再打点");
+    } else if(d.liveStatus === 1){
+      toast(nm + " 直播中 · 开播于 " + wallClock(state.start) + recall);
+    } else if(d.liveStatus === 2){
+      toast(nm + " 轮播中 · 该时段主播本人不在播");
+    } else if(state.start){
+      toast(nm + " 未开播 · 上次开播 " + wallFull(state.start).slice(5) + recall);
+    } else {
+      toast(nm + " 未开播，且拿不到开播时间，请手动填写");
+    }
+    if(d.note) updatePlatHintExtra(d.note);
+  };
+
+  function updatePlatHintExtra(note){
+    var hint = $("platHint");
+    hint.textContent = hint.textContent + "　·　" + note;
+  }
+
+  function renderBadge(){
+    var b = $("liveBadge");
+    if(state.liveStatus === 1){ b.className = "live on"; b.textContent = "直播中"; }
+    else if(state.liveStatus === 2){ b.className = "live rep"; b.textContent = "轮播中"; }
+    else if(state.liveStatus === 3){ b.className = "live off"; b.textContent = "未开播"; }
+    else if(state.liveStatus === 0){ b.className = "live off"; b.textContent = "状态未知"; }
+    else { b.className = ""; b.textContent = ""; }
+  }
+
+  /* ---------- 常用直播间 ---------- */
+  // 这个面板解决的是「开播前找链接」这件小事：切片的人通常固定看几个主播，
+  // 每次都要翻关注列表 / 收藏夹找直播间，切进来还得再粘一次。
+  // 存下来之后点一行就能切换，顺便把开播状态一次性刷出来，
+  // 一眼看到谁在播，不用挨个点开。
+
+  // 上一次自动生成的场次名。用户手动改过之后就不再覆盖，
+  // 否则每次切换直播间都会把他起好的名字冲掉。
+  var autoScene = "";
+  // 每个收藏房间的临时错误信息，只活在内存里，不写进 state.json
+  var favErr = {};
+
+  var PLAT_URL = {
+    bilibili: function(id){ return "https://live.bilibili.com/" + id; },
+    douyu:    function(id){ return "https://www.douyu.com/" + id; },
+    huya:     function(id){ return "https://www.huya.com/" + id; }
+  };
+
+  function favIndex(id){
+    for(var i=0;i<state.favs.length;i++) if(state.favs[i].id === id) return i;
+    return -1;
+  }
+
+  function addFavFromCurrent(){
+    var raw = $("room").value.trim();
+    var d = detectPlatform(raw);
+    if(!d.id){ toast("先填好房间号或直播间链接"); return; }
+    var rid = state.roomReal || d.id;
+    // 同一个房间不重复加（靓号可能有两个写法，两个都比一遍）
+    var dup = state.favs.filter(function(f){
+      return (f.room === rid || f.room === d.id) &&
+             (!d.plat || !f.platform || f.platform === d.plat);
+    });
+    if(dup.length){ toast("这个直播间已经在列表里了"); return; }
+
+    var nm = state.anchor || "";
+    var title = state.title || "";
+    state.favs.push({
+      id: newId(),
+      room: rid,
+      platform: d.plat || state.platform || "",
+      name: nm,
+      anchor: nm,
+      title: title,
+      liveStatus: state.liveStatus,
+      liveStart: state.start || null,
+      checkedAt: 0
+    });
+    save(); renderFavs();
+    toast("已加入常用直播间");
+    // 加完顺手刷一次状态，省得用户再点一下
+    syncFavs(true);
+  }
+
+  function removeFav(id){
+    state.favs = state.favs.filter(function(f){ return f.id !== id; });
+    save(); renderFavs();
+  }
+
+  function switchToFav(f){
+    // 切直播间时，如果当前场次已经有打点，这些时间点是按旧直播间算的，
+    // 换过去以后整张表都会错。有记录就提醒一句，但不清空（可能是同一个主播换号）。
+    var switchingRoom = state.room && f.room && state.room !== f.room;
+    if(switchingRoom && state.records.length){
+      toast("注意：这一场已有 " + state.records.length + " 条打点，是按上一个直播间算的");
+    }
+
+    $("room").value = PLAT_URL[f.platform] ? PLAT_URL[f.platform](f.room) : f.room;
+    state.room = f.room;
+    state.roomReal = f.room;
+    if(f.platform) state.platform = f.platform;
+    if(f.liveStatus !== null && f.liveStatus !== undefined) state.liveStatus = f.liveStatus;
+    if(f.anchor) state.anchor = f.anchor;
+    if(f.title) state.title = f.title;
+
+    // 开播时间只在确认在播、且时间可信时才跟着换。
+    // 不在播时 f.liveStart 是"上次开播"，拿它当本场起点会让整张表偏掉；
+    // 超过 24 小时的更是平台残留值 —— 这两类都跳过，让用户自己决定填什么。
+    var credible = f.liveStart && f.liveStatus === 1 &&
+                   (Date.now() - f.liveStart) / 3600000 <= 24;
+    if(credible && (!state.start || Math.abs(state.start - f.liveStart) > 60000)){
+      state.start = f.liveStart;
+      $("start").value = toLocalInput(state.start);
+    } else if(f.liveStatus === 1 && !credible){
+      toast("该房间报在播但开播时间不可信，请在「开播时间」里手填");
+    }
+    // 场次名跟着走，但只在用户还没自己改过的时候覆盖
+    var auto = [f.room, f.anchor, f.title].filter(Boolean).join(" ").slice(0,60);
+    if(!state.scene || state.scene === autoScene){
+      state.scene = auto; autoScene = auto;
+      $("scene").value = state.scene;
+    }
+    updatePlatHint(); renderBadge(); save(); render(); renderFavs();
+    toast("已切到 " + (f.anchor || f.room) +
+          (f.liveStatus === 1 ? " · 正在直播" : f.liveStatus === 2 ? " · 轮播中" : " · 未开播"));
+  }
+
+  function favStateText(f){
+    if(favErr[f.id]) return favErr[f.id];
+    if(f.liveStatus === 1){
+      // 平台经常会在"直播中"状态下给一个残留的旧开播时间（见过 16 天、130 天的）。
+      // 直接写"开播 16 天前"会让人以为真的连播了半个月 —— 这种时间只能当不可信处理。
+      if(!f.liveStart) return "直播中";
+      var h = (Date.now() - f.liveStart) / 3600000;
+      if(h > 24) return "直播中 · 开播时间不可信，点进来核一下";
+      return "直播中 · 开播 " + timeAgo(f.liveStart);
+    }
+    if(f.liveStatus === 2) return "轮播中";
+    if(f.liveStatus === 3) return "未开播" + (f.liveStart ? " · 上次 " + timeAgo(f.liveStart) : "");
+    return f.title || "点「刷新状态」看谁在播";
+  }
+
+  function timeAgo(ms){
+    var d = (Date.now() - ms) / 1000;
+    if(d < 0) return "即将";
+    if(d < 60) return "刚刚";
+    if(d < 3600) return Math.floor(d/60) + " 分钟前";
+    if(d < 86400) return Math.floor(d/3600) + " 小时前";
+    return Math.floor(d/86400) + " 天前";
+  }
+
+  function renderFavs(){
+    var box = $("rmList");
+    if(!box) return;
+    box.innerHTML = "";
+    var live = 0;
+    state.favs.forEach(function(f){
+      if(f.liveStatus === 1) live++;
+      var row = document.createElement("div");
+      row.className = "rm" + (f.room === state.room ? " on" : "");
+      var stCls = f.liveStatus === 1 ? "dot on" : f.liveStatus === 2 ? "dot rep" : "dot";
+      var pf = PLATFORMS[f.platform] ? PLATFORMS[f.platform].name : "";
+      row.innerHTML =
+        '<span class="' + stCls + '"></span>' +
+        '<div class="main">' +
+          '<div class="nm"></div>' +
+          '<div class="ti"></div>' +
+        '</div>' +
+        '<div class="acts">' +
+          '<button data-a="open" title="在浏览器里打开直播间">打开</button>' +
+          '<button data-a="del" title="从列表移除">&times;</button>' +
+        '</div>';
+
+      var nm = row.querySelector(".nm");
+      nm.textContent = f.anchor || f.room;
+      if(pf){
+        var sp = document.createElement("span");
+        sp.className = "pf"; sp.textContent = pf;
+        nm.appendChild(sp);
+      }
+      var ti = row.querySelector(".ti");
+      ti.textContent = favErr[f.id] ? ("刷新失败：" + favErr[f.id]) : favStateText(f);
+      if(favErr[f.id]) ti.className = "ti err";
+
+      row.addEventListener("click", function(e){
+        var b = e.target.closest("button");
+        if(b){
+          e.stopPropagation();
+          var a = b.getAttribute("data-a");
+          if(a === "del") removeFav(f.id);
+          else if(a === "open"){
+            var u = PLAT_URL[f.platform] ? PLAT_URL[f.platform](f.room) : "";
+            if(!u) return toast("不知道这个房间的链接");
+            if(isDesktop){
+              try { window.__LUDENG__.postMessage(JSON.stringify({ kind:"openUrl", url:u })); } catch(e2){}
+            } else { window.open(u, "_blank"); }
+          }
+          return;
+        }
+        switchToFav(f);
+      });
+      box.appendChild(row);
+    });
+    $("favEmpty").style.display = state.favs.length ? "none" : "block";
+    $("favCount").textContent = state.favs.length
+      ? "（" + state.favs.length + " 个" + (live ? " · " + live + " 个在播" : "") + "）"
+      : "";
+    // 有人在播就把面板自动展开，开播前那一眼就是为这个
+    if(live > 0) $("favBox").open = true;
+  }
+
+  var syncing = false, syncSeq = 0;
+
+  function syncFavs(silent){
+    if(!isDesktop){ if(!silent) toast("自动刷新只在桌面版可用"); return; }
+    if(!state.favs.length){ if(!silent) toast("列表是空的"); return; }
+    if(syncing) return;
+    syncing = true;
+    var btn = $("btnFavSync");
+    if(btn){ btn.disabled = true; btn.textContent = "刷新中…"; }
+    syncSeq++;
+    var items = state.favs.map(function(f){
+      return { key: f.id, room: f.room, platform: f.platform || null };
+    });
+    try {
+      window.__LUDENG__.postMessage(JSON.stringify({ kind:"rooms", reqId:syncSeq, items:items }));
+    } catch(e){
+      syncing = false;
+      if(btn){ btn.disabled = false; btn.textContent = "刷新状态"; }
+      return;
+    }
+    setTimeout(function(){
+      if(syncing){
+        syncing = false;
+        if(btn){ btn.disabled = false; btn.textContent = "刷新状态"; }
+        if(!silent) toast("刷新超时，稍后再试");
+      }
+    }, 25000);
+  }
+
+  window.__LUDENG_ROOMS__ = function(reqId, ok, payload){
+    var btn = $("btnFavSync");
+    if(btn){ btn.disabled = false; btn.textContent = "刷新状态"; }
+    if(reqId !== syncSeq) return;
+    syncing = false;
+    if(!ok){ toast("刷新失败：" + (payload || "网络错误")); return; }
+    var arr;
+    try { arr = JSON.parse(payload); } catch(e){ return; }
+    if(!Array.isArray(arr)) return;
+
+    var changed = 0, nowLive = 0, failed = 0;
+    arr.forEach(function(s){
+      var i = favIndex(s.key);
+      if(i < 0) return;
+      var f = state.favs[i];
+      if(s.error){
+        // 单个房间失败不影响其它行：只在这一行标红，其余照常更新
+        favErr[f.id] = s.error;
+        failed++;
+        return;
+      }
+      delete favErr[f.id];
+      var was = f.liveStatus;
+
+      // B站短号刷新后会变成长号（6 → 7734200），斗鱼靓号也会换号（82088 → 507882）。
+      // 如果用户先后把短号和长号都收藏过，刷新后两行会变成同一个房间，必须合并掉，
+      // 否则列表里会出现两条一模一样的行，点哪条都一样。
+      var newRoom = s.roomId ? String(s.roomId) : f.room;
+      var dupIdx = -1;
+      for(var j = 0; j < state.favs.length; j++){
+        if(j === i) continue;
+        var o = state.favs[j];
+        if(o.room === newRoom && (o.platform === (s.platform || f.platform))){ dupIdx = j; break; }
+      }
+      if(dupIdx >= 0){
+        // 保留先加的那条（用户更早关注它），把这一条的信息并过去后删掉
+        var keep = state.favs[dupIdx];
+        if(!keep.anchor && (s.anchor || f.anchor)) keep.anchor = s.anchor || f.anchor;
+        keep.liveStatus = s.liveStatus;
+        keep.liveStart = s.liveStart || null;
+        keep.title = s.title || keep.title;
+        keep.checkedAt = Date.now();
+        delete favErr[f.id];
+        state.favs.splice(i, 1);
+        if(s.liveStatus === 1) nowLive++;
+        if(keep.liveStatus !== 1 && s.liveStatus === 1) changed++;
+        return;
+      }
+
+      f.room = newRoom;
+      if(s.platform) f.platform = s.platform;
+      if(s.anchor) f.anchor = s.anchor;
+      f.title = s.title || "";
+      f.liveStatus = s.liveStatus;
+      f.liveStart = s.liveStart || null;
+      f.checkedAt = Date.now();
+      if(s.liveStatus === 1) nowLive++;
+      // 从「不在播」变成「在播」——这是切片的人真正想被通知的那一刻
+      if(was !== 1 && s.liveStatus === 1) changed++;
+    });
+    save(); renderFavs();
+    $("favSynced").textContent = "更新于 " + wallClock(Date.now());
+    var tail = failed ? "（" + failed + " 个没刷到）" : "";
+    if(changed > 0){
+      toast(changed + " 个直播间开播了" + tail);
+    } else if(nowLive > 0){
+      toast(nowLive + " 个正在直播" + tail);
+    } else {
+      toast("都还没开播" + tail);
+    }
+  };
+
+  /* ---------- 解析录播姬 XML ---------- */
+  // 录播姬写的是 DateTimeOffset.Now.ToString("O")，例如 2026-11-28T21:30:15.1234567+08:00
+  function parseIsoLoose(s){
+    if(!s) return null;
+    s = String(s).trim();
+    // 小数位超过 3 位老引擎会挑食，先截断
+    s = s.replace(/(\.\d{3})\d+/, "$1");
+    var t = new Date(s).getTime();
+    if(!isNaN(t)) return t;
+    // 再兜一层：手工拼
+    var m = s.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?([+-]\d{2}):?(\d{2})?/);
+    if(!m) return null;
+    var ms = Number(m[7] ? (m[7] + "00").slice(0,3) : 0);
+    var utc = Date.UTC(+m[1], +m[2]-1, +m[3], +m[4], +m[5], +m[6], ms);
+    var offMin = 0;
+    if(m[8]){
+      offMin = (m[8][0] === "-" ? -1 : 1) * (Math.abs(+m[8]) * 60 + (+m[9] || 0));
+    }
+    return utc - offMin * 60000;
+  }
+
+  function handleXmlFiles(files){
+    if(!files || !files.length) return;
+    var pending = files.length, best = null, names = [];
+    Array.prototype.forEach.call(files, function(f){
+      var fr = new FileReader();
+      fr.onload = function(){
+        try {
+          var doc = new DOMParser().parseFromString(String(fr.result), "text/xml");
+          if(doc.getElementsByTagName("parsererror").length) throw new Error("不是合法 XML");
+          var info = doc.getElementsByTagName("BililiveRecorderRecordInfo")[0];
+          if(!info) throw new Error("没有 BililiveRecorderRecordInfo，可能不是录播姬的弹幕文件");
+          var st = parseIsoLoose(info.getAttribute("start_time"));
+          if(!st) throw new Error("start_time 读不出来：" + info.getAttribute("start_time"));
+          names.push(f.name);
+          if(best === null || st < best.start){
+            best = { start: st, roomid: info.getAttribute("roomid") || "",
+                     name: info.getAttribute("name") || "",
+                     title: info.getAttribute("title") || "" };
+          }
+        } catch(e){
+          toast("读取 " + f.name + " 失败：" + e.message);
+        }
+        if(--pending === 0 && best) applyXml(best, names);
+      };
+      fr.onerror = function(){ if(--pending === 0 && best) applyXml(best, names); };
+      fr.readAsText(f);
+    });
+  }
+
+  function applyXml(best, names){
+    if(!state.start){
+      toast("先设开播时间（或拉取），才能用 XML 算 D");
+      return;
+    }
+    var d = (best.start - state.start)/1000;
+    state.delay = Math.round(d * 1000) / 1000;
+
+    if(!state.room && best.roomid){ state.room = best.roomid; $("room").value = state.room; }
+    if(!state.anchor && best.name) state.anchor = best.name;
+    if(!state.title && best.title) state.title = best.title;
+    if(!state.scene){
+      state.scene = [state.room, state.anchor, state.title].filter(Boolean).join(" ").slice(0, 60);
+      $("scene").value = state.scene;
+    }
+    $("delay").value = state.delay;
+    save(); render();
+    toast("D = " + state.delay.toFixed(1) + " 秒（来自 " + names.length + " 个 XML）");
+  }
+
+  /* ---------- 事件绑定 ---------- */
+  $("btnMark").addEventListener("click", function(){ mark(false); });
+  $("room").addEventListener("input", function(){ state.room = this.value; save(); updatePlatHint(); });
+  $("room").addEventListener("paste", function(){ setTimeout(updatePlatHint, 0); });
+  $("scene").addEventListener("input", function(){ state.scene = this.value; save(); });
+  $("start").addEventListener("change", function(){ state.start = fromLocalInput(this.value); save(); render(); });
+  $("delay").addEventListener("input", function(){ state.delay = num(this.value); save(); render(); });
+  $("pad").addEventListener("input", render2);
+
+  $("btnNow").addEventListener("click", function(){
+    state.start = Date.now();
+    $("start").value = toLocalInput(state.start);
+    save(); render();
+    toast("开播时间 = 现在");
+  });
+
+  $("btnFetch").addEventListener("click", fetchRoom);
+  $("room").addEventListener("keydown", function(e){
+    if(e.key === "Enter"){ e.preventDefault(); fetchRoom(); }
+  });
+
+  $("btnFavSync").addEventListener("click", function(){ syncFavs(false); });
+  $("btnFavAdd").addEventListener("click", addFavFromCurrent);
+
+  $("btnXml").addEventListener("click", function(){ $("fileXml").click(); });
+  $("fileXml").addEventListener("change", function(){
+    handleXmlFiles(this.files); this.value = "";
+  });
+
+  $("btnSort").addEventListener("click", function(){ state.records = sorted(); save(); render(); });
+  $("btnClear").addEventListener("click", function(){
+    if(!confirm("清空本场所有路灯？建议先导出 JSON 备份。")) return;
+    state.records = []; save(); render();
+  });
+  $("btnCopyAll").addEventListener("click", function(){
+    if(!state.records.length) return toast("还没有打点");
+    copyText(build("bili"), "已复制全部时间点");
+  });
+
+  $("tabs").addEventListener("click", function(e){
+    var t = e.target.closest(".tab"); if(!t) return;
+    Array.prototype.forEach.call(this.querySelectorAll(".tab"), function(x){ x.classList.remove("on"); });
+    t.classList.add("on");
+    fmt = t.getAttribute("data-f");
+    $("fmtHint").textContent = HINTS[fmt] || "";
+    $("padBox").style.display = (fmt === "ffmpeg") ? "" : "none";
+    render2();
+  });
+
+  $("btnCopy").addEventListener("click", function(){
+    var txt = $("out").value || "";
+    if(!txt) return;
+    copyText(txt, "已复制");
+  });
+
+  $("btnDownload").addEventListener("click", function(){
+    var txt = $("out").value || "";
+    if(!txt) return;
+    var ext = (fmt === "json") ? "json" : (fmt === "csv") ? "csv" : (fmt === "srt") ? "srt" : "txt";
+    var name = (state.scene || "路灯").replace(/[\\/:*?"<>|]/g,"_").slice(0,40) + "_路灯." + ext;
+    if(window.__ludeng_nativeSave && window.__ludeng_nativeSave(txt, ext)){ toast("已选择保存位置"); return; }
+    var bom = (ext === "json") ? "" : "\ufeff";
+    var blob = new Blob([ bom + txt ], { type: "text/plain;charset=utf-8" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  });
+
+  $("btnImport").addEventListener("click", function(){ $("file").click(); });
+  $("file").addEventListener("change", function(){
+    var f = this.files && this.files[0]; if(!f) return;
+    var fr = new FileReader();
+    fr.onload = function(){
+      try {
+        var o = JSON.parse(String(fr.result));
+        if(o && Array.isArray(o.records)){
+          state.scene = o.scene || state.scene;
+          if(o.room) state.room = String(o.room);
+          if(o.platform) state.platform = String(o.platform);
+          if(o.liveStatus !== undefined) state.liveStatus = o.liveStatus;
+          if(o.start) state.start = o.start;
+          // 新格式带 delay；老格式只有 offset
+          if(o.delay !== undefined) state.delay = num(o.delay);
+          else if(o.offset !== undefined) state.delay = -num(o.offset);
+          if(o.liveTitle) state.title = o.liveTitle;
+          if(o.anchor) state.anchor = o.anchor;
+          state.records = o.records.map(function(r){
+            // wall 在导出时是格式化字符串（"2026-11-29 20:00:01"），只有 wallMs 是数值。
+            // 老版本导出的 JSON 没有 wallMs，但 wall 是数字 —— 三种都要吃下来，
+            // 否则导入后所有时间点会变成 NaN。
+            var w = r.wallMs;
+            if(typeof w !== "number") w = (typeof r.wall === "number") ? r.wall : parseIsoLoose(r.wall);
+            if(typeof w !== "number" || !isFinite(w)){
+              // 实在救不回来：退回「开播 + sec」，至少时间轴不会崩
+              w = (state.start || Date.now()) + (num(r.sec) + num(state.delay)) * 1000;
+            }
+            return { id: r.id || newId(), wall: w, note: r.note || "" };
+          });
+        } else if(Array.isArray(o) && o.length && o[0].sec !== undefined) {
+          if(!state.start) state.start = Date.now();
+          state.records = o.map(function(r){
+            return { id: newId(), wall: state.start + (num(r.sec) + num(state.delay))*1000, note: r.note || "" };
+          });
+        } else { alert("这个 JSON 里没有 records 字段。"); return; }
+        $("room").value = state.room;
+        $("scene").value = state.scene;
+        $("start").value = toLocalInput(state.start);
+        $("delay").value = state.delay;
+        save(); render();
+        toast("已导入 " + state.records.length + " 条");
+      } catch(e){ alert("解析失败：" + e.message); }
+    };
+    fr.readAsText(f);
+    this.value = "";
+  });
+
+  document.addEventListener("keydown", function(e){
+    var tag = (e.target.tagName || "").toLowerCase();
+    if(tag === "input" || tag === "textarea") return;
+    if(e.code === "Space" || e.code === "Enter" || e.key === " "){
+      e.preventDefault();
+      mark(true);   // 键盘路径也走静默，避免不可见模态框卡住页面
+    }
+  });
+
+  /* ---------- 拖入 XML ---------- */
+  var dragDepth = 0;
+  function hasFiles(e){
+    var dt = e.dataTransfer;
+    if(!dt) return false;
+    if(dt.types) for(var i=0;i<dt.types.length;i++) if(dt.types[i] === "Files") return true;
+    return false;
+  }
+  window.addEventListener("dragenter", function(e){
+    if(!hasFiles(e)) return;
+    e.preventDefault(); dragDepth++; $("drop").classList.add("on");
+  });
+  window.addEventListener("dragover", function(e){
+    if(!hasFiles(e)) return;
+    e.preventDefault(); e.dataTransfer.dropEffect = "copy";
+  });
+  window.addEventListener("dragleave", function(e){
+    if(!hasFiles(e)) return;
+    if(--dragDepth <= 0){ dragDepth = 0; $("drop").classList.remove("on"); }
+  });
+  window.addEventListener("drop", function(e){
+    if(!hasFiles(e)) return;
+    e.preventDefault(); dragDepth = 0; $("drop").classList.remove("on");
+    var files = e.dataTransfer.files;
+    if(!files || !files.length) return;
+    var xmls = Array.prototype.filter.call(files, function(f){ return /\.xml$/i.test(f.name); });
+    if(!xmls.length){ toast("只支持拖入录播姬的 .xml 弹幕文件"); return; }
+    handleXmlFiles(xmls);
+  });
+
+  /* ---------- 打点 ---------- */
+  // quiet=true 是全局热键的路径：绝对不能弹 confirm / alert 这类模态框。
+  // 模态框会阻塞 WebView2 的渲染线程，而热键往往是在窗口被最小化或压在其他窗口下面时按的，
+  // 用户根本看不到那个框，只会觉得"按了没反应"，同时整页卡死。
+  function mark(quiet){
+    if(!state.start){
+      var d = detectPlatform($("room").value);
+      if(d.id && isDesktop){
+        toast("先点「拉取开播时间」，或手动填开播时间");
+        return;
+      }
+      if(quiet){
+        // 热键盲打：不猜开播时间（猜错整张表都会偏），只提醒
+        toast("还没设开播时间，这次没记。先拉取或手填开播时间再来");
+        return;
+      }
+      if(!confirm("还没设开播时间，现在把「开播时间」设为当前时刻？")) return;
+      state.start = Date.now();
+      $("start").value = toLocalInput(state.start);
+    }
+    state.records.push({ id: newId(), wall: Date.now(), note: $("note").value.trim() });
+    $("note").value = "";
+    save();
+    render();
+    var mk = $("btnMark");
+    mk.classList.add("hit");
+    setTimeout(function(){ mk.classList.remove("hit"); }, 300);
+    toast("已打点 · 共 " + state.records.length + " 条");
+  }
+
+  /* ---------- 启动 ---------- */
+  load();
+
+  // 桌面版：宿主机落盘的数据优先，且必须在首帧 render() 之前回填，
+  // 否则会先画出一个空列表再被覆盖。
+  if(isDesktop){
+    try {
+      var boot = window.__LUDENG_BOOT__;
+      if(boot && boot.state){
+        var hs = boot.state;
+        if(hs.scene !== undefined && hs.scene !== null) state.scene = hs.scene;
+        if(hs.room !== undefined && hs.room !== null) state.room = hs.room;
+        if(hs.platform) state.platform = hs.platform;
+        if(hs.start) state.start = hs.start;
+        if(hs.delay !== undefined) state.delay = num(hs.delay);
+        else if(hs.offset !== undefined) state.delay = -num(hs.offset);
+        if(hs.title) state.title = hs.title;
+        if(hs.anchor) state.anchor = hs.anchor;
+        if(hs.liveStatus !== undefined && hs.liveStatus !== null) state.liveStatus = hs.liveStatus;
+        // 注意不能写成 `hs.records.length` —— 那样"清空列表后重启"时，空数组会被当成
+        // "没有数据"而跳过回填，localStorage 里的旧打点就复活了。
+        // 宿主落盘的 state.json 是权威来源：只要是数组就照单全收，含空数组。
+        if(Array.isArray(hs.records)) state.records = hs.records;
+        if(Array.isArray(hs.favs)) state.favs = hs.favs;
+      }
+    } catch(e){}
+  }
+
+  $("room").value = state.room;
+  $("scene").value = state.scene;
+  $("start").value = toLocalInput(state.start);
+  $("delay").value = state.delay;
+  $("fmtHint").textContent = HINTS.bili;
+  $("padBox").style.display = "none";
+  updatePlatHint();
+  renderBadge();
+  renderFavs();
+  render();
+  tick();
+  setInterval(tick, 250);
+
+  if(isDesktop){
+    $("modeBadge").textContent = "桌面版 · 自动存盘";
+
+    // 宿主注册成功后会把真正生效的热键推过来；注册全失败就如实说"不可用"，
+    // 而不是在界面上写死一个按下去没反应的键。
+    window.__LUDENG_SET_HOTKEY__ = function(label){
+      var tip = $("hotkeyTip");
+      if(label){
+        tip.textContent = "应用内：空格 / Enter　·　全局：" + label + "（窗口在后台也生效）";
+      } else {
+        tip.textContent = "应用内：空格 / Enter　·　全局热键注册失败（候选键都被占用），窗口内打点不受影响";
+        tip.style.color = "#b45309";
+      }
+    };
+    $("topWrap").style.display = "";
+    $("topmost").addEventListener("change", function(){
+      try { window.__LUDENG__.postMessage(JSON.stringify({ kind:"topmost", on: this.checked })); } catch(e){}
+    });
+
+    function pushToHost(){
+      try {
+        window.__LUDENG__.postMessage(JSON.stringify({
+          kind:"state",
+          data: {
+            scene: state.scene, room: state.room, platform: state.platform,
+            start: state.start, delay: num(state.delay), title: state.title,
+            anchor: state.anchor, liveStatus: state.liveStatus,
+            records: state.records, favs: state.favs
+          }
+        }));
+      } catch(e){}
+    }
+
+    var _save = save;
+    save = function(){ _save(); pushToHost(); };
+    pushToHost();
+
+    // 启动时如果常用列表里有缓存的「在播」状态，先按缓存画出来，
+    // 再后台刷一次真实状态 —— 不阻塞界面，也不让面板一开始全是灰点。
+    if(state.favs.length){
+      $("favBox").open = true;
+      // 缓存超过 3 分钟就必定重刷；否则也刷，只是这属于"顺手对齐"而不是刚需
+      setTimeout(function(){ syncFavs(true); }, 400);
+    }
+
+    // 全局热键由宿主调进来
+    window.__LUDENG_MARK__ = function(){ mark(true); pushToHost(); };
+  }
+
+  window.__ludeng_nativeSave = function(text, ext){
+    if(!isDesktop) return false;
+    try {
+      window.__LUDENG__.postMessage(JSON.stringify({ kind:"save", ext: ext, text: text }));
+      return true;
+    } catch(e){ return false; }
+  };
+})();
+</script>
+</body>
+</html>

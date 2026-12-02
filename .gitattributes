@@ -1,0 +1,20 @@
+# 统一换行，避免 Windows / macOS / Linux 互相改文件时刷一堆假 diff
+* text=auto
+
+*.cs      text diff=csharp
+*.csproj  text
+*.html    text diff=html
+*.js      text
+*.py      text
+*.md      text
+*.txt     text
+*.json    text
+
+# 二进制文件，不做换行转换也不做文本 diff
+*.ico     binary
+*.png     binary
+
+# 给 Windows 用户的提示：批处理必须 CRLF，否则 cmd 可能出错
+*.bat     text eol=crlf
+*.ps1     text eol=crlf
+*.cmd     text eol=crlf
