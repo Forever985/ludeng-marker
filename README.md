@@ -15,6 +15,22 @@
 
 ---
 
+## 下载
+
+**[⬇ 下载 `路灯打点器.exe`](https://github.com/Forever985/ludeng-marker/releases/latest)**
+
+| | |
+|---|---|
+| 体积 | 约 64 MB（单文件，运行时已打包进去） |
+| 安装 | **不需要安装**。双击就用，删掉文件夹即卸载 |
+| 依赖 | 需要 WebView2 运行时 —— Win11 和较新的 Win10 已自带，老系统[下一份](https://developer.microsoft.com/microsoft-edge/webview2/)即可 |
+| 不需要 | .NET 运行时、Node、Python、任何命令行工具 |
+
+放在**有写权限的目录**里（桌面、`D:\路灯\` 都行，**不要放 `Program Files`**），首次运行会在 exe 旁边生成 `data\` 存配置。
+想自己编译见下面的[从源码构建](#从源码构建)。
+
+---
+
 ## 它到底怎么解决偏移问题
 
 假设主播 21:00:00 开播，你在 21:05:27 按了一下打点。
